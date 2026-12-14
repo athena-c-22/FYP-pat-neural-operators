@@ -69,9 +69,14 @@ def main() -> None:
     pooled_cos = {(s, c): np.concatenate([cos[(f, s, c)] for f in fams]) for s in STARTS for c in COMBOS}
     pooled_t = {(s, c): np.concatenate([t_cum[(f, s, c)] for f in fams]) for s in STARTS for c in COMBOS}
     n_img = {f: len(err[(f, "zero", "R")]) for f in fams}
+    args = cfg["arguments"]
+    if args.get("joint") not in (None, "None"):
+        models = f"joint checkpoint `{Path(args['joint']).name}`"
+    else:
+        models = f"`{Path(args['forward']).name}`, `{Path(args['adjoint']).name}`"
     L = ["# Four-way reconstruction summary", "",
          f"Run `{run.name}`: images per family {n_img}, {n_iter} iterations, one seed of F and G "
-         f"(`{Path(cfg['arguments']['forward']).name}`, `{Path(cfg['arguments']['adjoint']).name}`). "
+         f"({models}). "
          "Values are median [IQR] over images; with 5 images per family the IQR is a rough guide, "
          "not an interval. All errors are relative L2 to x_true.", ""]
 
