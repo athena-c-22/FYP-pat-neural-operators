@@ -83,11 +83,11 @@ class Operators:
         return self.gm(torch.from_numpy(y[None].astype(np.float32)))[0].numpy().astype(np.float64)
 
 
-def load_model(path: Path, cls):
+def load_model(path: Path, cls, key: str = "model"):
     ck = torch.load(path, map_location="cpu", weights_only=False)
     a = ck["arguments"]
     model = cls(a["modes"], a["width"], a["layers"])
-    model.load_state_dict(ck["model"])
+    model.load_state_dict(ck[key])
     return model.eval(), ck
 
 
@@ -185,6 +185,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--forward", type=Path, default=ROOT / "checkpoints/meeting3/forward_seed0.pt")
     ap.add_argument("--adjoint", type=Path, default=ROOT / "checkpoints/meeting3/adjoint_seed0.pt")
+    ap.add_argument("--joint", type=Path, default=None,
+                    help="joint checkpoint holding both F and G (overrides --forward and --adjoint)")
     ap.add_argument("--n-per-family", type=int, default=5)
     ap.add_argument("--families", nargs="+", default=list(FAMILIES), choices=FAMILIES)
     ap.add_argument("--combos", nargs="+", default=list(COMBOS), choices=list(COMBOS))
@@ -200,8 +202,11 @@ def main() -> None:
     (args.out / "rows").mkdir(parents=True, exist_ok=True)
     (args.out / "iterates").mkdir(exist_ok=True)
 
-    ops = Operators(make_setting(CONDITION), load_model(args.forward, LearnedForward)[0],
-                    load_model(args.adjoint, LearnedAdjoint)[0])
+    if args.joint:
+        fm, gm = load_model(args.joint, LearnedForward, "F")[0], load_model(args.joint, LearnedAdjoint, "G")[0]
+    else:
+        fm, gm = load_model(args.forward, LearnedForward)[0], load_model(args.adjoint, LearnedAdjoint)[0]
+    ops = Operators(make_setting(CONDITION), fm, gm)
     ops.A(np.zeros((64, 64)))  # warm-up
     images = test_images(args.families, args.n_per_family, ops)
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
